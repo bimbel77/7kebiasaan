@@ -554,7 +554,7 @@
                     <input type="password" id="passwordInput" placeholder="Masukkan password..." required>
                 </div>
 
-                <!-- Tombol Lupa Password Admin (Ditambahkan) -->
+                <!-- Tombol Lupa Password Admin -->
                 <div id="forgotPasswordContainer" style="display: none; text-align: right; margin-top: -8px; margin-bottom: 12px;">
                     <a href="javascript:void(0)" onclick="window.modalLupaPasswordAdmin()" style="color: #4318ff; font-size: 0.85rem; text-decoration: none; font-weight: 600;">Lupa Password Admin?</a>
                 </div>
@@ -637,6 +637,43 @@
         </div>
     </div>
 
+    <!-- MODAL EDIT PROFIL GURU (FOTO, NAMA, PASSWORD) -->
+    <div id="editProfilGuruModal" class="login-modal" style="display: none !important;">
+        <div class="login-card">
+            <h2><i class="fa-solid fa-user-pen"></i> Edit Profil Guru</h2>
+            <form id="formEditProfilGuru" onsubmit="window.simpanProfilGuruMandiri(event)">
+                <div class="form-group" style="text-align: center;">
+                    <div class="profile-avatar-container" style="width: 90px; height: 90px;">
+                        <img id="previewFotoProfilGuru" src="https://via.placeholder.com/150?text=Guru" alt="Foto Profil Guru">
+                    </div>
+                    <label for="inputFotoProfilGuru" style="cursor: pointer; color: #4318ff; font-size: 0.85rem;">
+                        <i class="fa-solid fa-camera"></i> Unggah / Ubah Foto Profil
+                    </label>
+                    <input type="file" id="inputFotoProfilGuru" accept="image/*" style="display: none;" onchange="window.previewFotoProfilGuruSelected(event)">
+                </div>
+
+                <div class="form-group">
+                    <label>Nama Lengkap Guru:</label>
+                    <input type="text" id="profilNamaGuru" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Password Baru (Kosongkan jika tidak diubah):</label>
+                    <input type="password" id="profilPassGuru" placeholder="Masukkan password baru...">
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-primary" style="flex: 1; justify-content: center;">
+                        <i class="fa-solid fa-floppy-disk"></i> Simpan
+                    </button>
+                    <button type="button" class="btn-danger" style="flex: 1; justify-content: center;" onclick="window.tutupEditProfilGuruModal()">
+                        Batal
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- CONTAINER UTAMA APP -->
     <div class="app-container" id="appContainer" style="display: none;">
         <!-- OVERLAY SIDEBAR UNTUK HP -->
@@ -650,7 +687,7 @@
             </div>
             
             <div class="user-profile-summary">
-                <div class="profile-avatar-container" id="sidebarAvatarContainer" style="display: none;">
+                <div class="profile-avatar-container" id="sidebarAvatarContainer">
                     <img id="userAvatarImg" src="https://via.placeholder.com/150?text=User" alt="Avatar">
                 </div>
                 <span id="userRoleBadge" class="badge">SISWA</span>
@@ -659,6 +696,10 @@
                 
                 <!-- Tombol Edit Profil Siswa di Sidebar -->
                 <button id="btnEditProfilSiswaSidebar" class="btn-info" style="margin-top: 8px; width: 100%; display: none;" onclick="window.bukaEditProfilSiswaModal()">
+                    <i class="fa-solid fa-user-pen"></i> Edit Profil
+                </button>
+                <!-- Tombol Edit Profil Guru di Sidebar -->
+                <button id="btnEditProfilGuruSidebar" class="btn-info" style="margin-top: 8px; width: 100%; display: none;" onclick="window.bukaEditProfilGuruModal()">
                     <i class="fa-solid fa-user-pen"></i> Edit Profil
                 </button>
             </div>
@@ -709,7 +750,6 @@
         const auth = getAuth(app);
 
         let currentUser = null;
-        let adminAccount = { username: "admin", password: "123456" }; // State akun admin
         let allSiswaCache = []; // Cache lokal data siswa untuk fitur pencarian
         let currentPageName = 'dashboard';
 
@@ -758,6 +798,28 @@
             const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
             const d = new Date(dateStr);
             return isNaN(d.getDay()) ? dateStr : days[d.getDay()];
+        }
+
+        // Helper Format Tanggal Lengkap (Hari, Tanggal Bulan Tahun)
+        function formatTanggalLengkap(dateStr) {
+            if (!dateStr) return '-';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const year = parseInt(parts[0]);
+            const month = parseInt(parts[1]) - 1;
+            const day = parseInt(parts[2]);
+            
+            const d = new Date(year, month, day);
+            if (isNaN(d.getTime())) return dateStr;
+
+            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+            const namaHari = days[d.getDay()];
+            const tgl = d.getDate() < 10 ? '0' + d.getDate() : d.getDate();
+            const namaBulan = monthNames[d.getMonth()];
+
+            return `${namaHari}, ${tgl} ${namaBulan} ${d.getFullYear()}`;
         }
 
         const todayStr = new Date().toISOString().split('T')[0];
@@ -828,7 +890,7 @@
                     const schoolDoc = await getDoc(doc(db, "pengaturan", "sekolah"));
                     const school = schoolDoc.exists() ? schoolDoc.data() : { namaSekolah: "SD N-1 Hebat" };
 
-                    // JIKA SISWA, TAMPILKAN RINGKASAN DATA 7 KEBIASAAN NYA
+                    // JIKA SISWA
                     if (currentUser.role === 'siswa') {
                         const categories = ['bangun-pagi', 'berolahraga', 'beribadah', 'makan-sehat', 'gemar-belajar', 'bermasyarakat', 'tidur-cepat'];
                         const counts = {};
@@ -993,7 +1055,7 @@
                 `;
             }
 
-            // 3. KELOLA SISWA (ADMIN & GURU) + RESET PASSWORD SISWA + BATCH DELETE & FILTER KELAS
+            // 3. KELOLA SISWA (ADMIN & GURU)
             else if (pageName === 'kelola-siswa') {
                 let snap;
                 if (currentUser.role === 'guru') {
@@ -1013,7 +1075,6 @@
                     if (w) kelasSet.add(w.trim());
                 });
                 
-                // Tambahkan kelas unik yang mungkin terdaftar dari siswa
                 snap.forEach(docSnap => {
                     const k = docSnap.data().kelas;
                     if (k) kelasSet.add(k.trim());
@@ -1107,28 +1168,46 @@
                 window.renderTabelSiswaFiltered();
             }
 
-            // 4. PROFIL ADMIN
+            // 4. PROFIL ADMIN (DENGAN EDIT FOTO PROFIL, NAMA & PASSWORD)
             else if (pageName === 'profil-admin') {
                 const userAuth = auth.currentUser;
                 contentBody.innerHTML = `
                     <div class="card" style="max-width:500px;">
-                        <h3><i class="fa-solid fa-user-gear"></i> Edit Profil & Keamanan Admin</h3>
-                        <p style="color:#707ebe; font-size:0.85rem; margin-top:5px;">Password terhubung langsung ke sistem otentikasi Firebase Auth.</p>
+                        <h3><i class="fa-solid fa-user-gear"></i> Edit Profil Admin</h3>
+                        <p style="color:#707ebe; font-size:0.85rem; margin-top:5px;">Perbarui data profil, foto, dan kata sandi akun Admin Anda.</p>
                         
                         <form onsubmit="window.updateProfilAdmin(event)" style="margin-top:15px;">
+                            <div class="form-group" style="text-align: center;">
+                                <div class="profile-avatar-container" style="width: 90px; height: 90px;">
+                                    <img id="previewFotoAdmin" src="${currentUser.fotoProfil || 'https://via.placeholder.com/150?text=Admin'}" alt="Foto Admin">
+                                </div>
+                                <label for="inputFotoAdmin" style="cursor: pointer; color: #4318ff; font-size: 0.85rem;">
+                                    <i class="fa-solid fa-camera"></i> Unggah Foto Profil
+                                </label>
+                                <input type="file" id="inputFotoAdmin" accept="image/*" style="display: none;" onchange="window.previewFotoAdminSelected(event)">
+                            </div>
+
                             <div class="form-group">
-                                <label>Email Admin Firebase saat ini:</label>
+                                <label>Nama Lengkap Admin:</label>
+                                <input type="text" id="editAdminNama" value="${currentUser.name || ''}" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Email / Username Admin:</label>
                                 <input type="text" value="${userAuth ? userAuth.email : 'admin@app.com'}" disabled style="background:#f4f7fe; cursor:not-allowed;">
                             </div>
+
                             <div class="form-group">
-                                <label>Password Baru:</label>
-                                <input type="password" id="editAdminPassBaru" placeholder="Masukkan password baru..." required minlength="6">
+                                <label>Password Baru (Kosongkan jika tidak diubah):</label>
+                                <input type="password" id="editAdminPassBaru" placeholder="Masukkan password baru..." minlength="6">
                             </div>
+
                             <div class="form-group">
                                 <label>Konfirmasi Password Baru:</label>
-                                <input type="password" id="editAdminPassKonfirm" placeholder="Ulangi password baru..." required minlength="6">
+                                <input type="password" id="editAdminPassKonfirm" placeholder="Ulangi password baru..." minlength="6">
                             </div>
-                            <button type="submit" class="btn-primary"><i class="fa-solid fa-key"></i> Perbarui Password Admin</button>
+
+                            <button type="submit" class="btn-primary" style="width: 100%; justify-content: center;"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Admin</button>
                         </form>
                     </div>
                 `;
@@ -1539,6 +1618,97 @@
         };
 
         // -------------------------------------------------------------
+        // EDIT PROFIL, FOTO PROFIL, DAN UBAH PASSWORD OLEH GURU
+        // -------------------------------------------------------------
+        window.bukaEditProfilGuruModal = function() {
+            if (!currentUser || currentUser.role !== 'guru') return;
+            document.getElementById('profilNamaGuru').value = currentUser.name || '';
+            document.getElementById('profilPassGuru').value = '';
+            
+            const prevImg = document.getElementById('previewFotoProfilGuru');
+            if (currentUser.fotoProfil) {
+                prevImg.src = currentUser.fotoProfil;
+            } else {
+                prevImg.src = 'https://via.placeholder.com/150?text=Guru';
+            }
+
+            const modal = document.getElementById('editProfilGuruModal');
+            modal.style.setProperty('display', 'flex', 'important');
+        };
+
+        window.tutupEditProfilGuruModal = function() {
+            const modal = document.getElementById('editProfilGuruModal');
+            modal.style.setProperty('display', 'none', 'important');
+        };
+
+        window.previewFotoProfilGuruSelected = async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const base64 = await convertFileToBase64(file);
+                document.getElementById('previewFotoProfilGuru').src = base64;
+            }
+        };
+
+        window.simpanProfilGuruMandiri = async function(e) {
+            e.preventDefault();
+            if (!currentUser || currentUser.role !== 'guru') return;
+
+            const namaBaru = document.getElementById('profilNamaGuru').value.trim();
+            const passBaru = document.getElementById('profilPassGuru').value.trim();
+            const fileFoto = document.getElementById('inputFotoProfilGuru').files[0];
+
+            let updatePayload = { nama: namaBaru };
+
+            if (fileFoto) {
+                const base64Foto = await convertFileToBase64(fileFoto);
+                updatePayload.fotoProfil = base64Foto;
+                currentUser.fotoProfil = base64Foto;
+            }
+
+            if (passBaru !== "") {
+                updatePayload.password = passBaru;
+                currentUser.password = passBaru;
+            }
+
+            try {
+                if (passBaru !== "" && auth.currentUser) {
+                    await updatePassword(auth.currentUser, passBaru);
+                }
+                
+                await updateDoc(doc(db, "data_guru", currentUser.id), updatePayload);
+                currentUser.name = namaBaru;
+
+                // Perbarui Tampilan Sidebar
+                document.getElementById('userNameDisplay').innerText = namaBaru;
+                if (currentUser.fotoProfil) {
+                    document.getElementById('userAvatarImg').src = currentUser.fotoProfil;
+                }
+
+                alert("Profil Guru berhasil diperbarui!");
+                window.tutupEditProfilGuruModal();
+                window.loadPage('dashboard', null, false);
+            } catch (err) {
+                if (err.code === 'auth/requires-recent-login') {
+                    alert("Demi keamanan, silakan keluar dan masuk kembali sebelum memperbarui password.");
+                } else {
+                    alert("Gagal mengupdate profil guru: " + err.message);
+                }
+            }
+        };
+
+        // -------------------------------------------------------------
+        // PREVIEW FOTO PROFIL ADMIN
+        // -------------------------------------------------------------
+        window.previewFotoAdminSelected = async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const base64 = await convertFileToBase64(file);
+                const prev = document.getElementById('previewFotoAdmin');
+                if (prev) prev.src = base64;
+            }
+        };
+
+        // -------------------------------------------------------------
         // RENDER HALAMAN KEBIASAAN UNTUK SISWA
         // -------------------------------------------------------------
         async function renderHalamanKebiasaanDinamis(type) {
@@ -1816,14 +1986,16 @@
         };
 
         // -------------------------------------------------------------
-        // UPDATE PROFIL ADMIN
+        // UPDATE PROFIL ADMIN (DENGAN FOTO, NAMA, & PASSWORD)
         // -------------------------------------------------------------
         window.updateProfilAdmin = async function(e) {
             e.preventDefault();
+            const namaBaru = document.getElementById('editAdminNama').value.trim();
             const passBaru = document.getElementById('editAdminPassBaru').value.trim();
             const passKonfirm = document.getElementById('editAdminPassKonfirm').value.trim();
+            const fileFoto = document.getElementById('inputFotoAdmin')?.files[0];
 
-            if (passBaru !== passKonfirm) {
+            if (passBaru !== "" && passBaru !== passKonfirm) {
                 alert("Konfirmasi password baru tidak cocok!");
                 return;
             }
@@ -1835,15 +2007,34 @@
                     return;
                 }
 
-                await updatePassword(userAuth, passBaru);
-                alert("Password Admin berhasil diperbarui!");
+                if (passBaru !== "") {
+                    await updatePassword(userAuth, passBaru);
+                }
+
+                let updatePayload = { nama: namaBaru };
+                if (fileFoto) {
+                    const base64Foto = await convertFileToBase64(fileFoto);
+                    updatePayload.fotoProfil = base64Foto;
+                    currentUser.fotoProfil = base64Foto;
+                }
+
+                await setDoc(doc(db, "pengaturan", "admin_profil"), updatePayload, { merge: true });
+                currentUser.name = namaBaru;
+
+                // Update Tampilan Sidebar
+                document.getElementById('userNameDisplay').innerText = namaBaru;
+                if (currentUser.fotoProfil) {
+                    document.getElementById('userAvatarImg').src = currentUser.fotoProfil;
+                }
+
+                alert("Profil Admin berhasil diperbarui!");
                 document.getElementById('editAdminPassBaru').value = "";
                 document.getElementById('editAdminPassKonfirm').value = "";
             } catch (err) {
                 if (err.code === 'auth/requires-recent-login') {
                     alert("Demi keamanan, silakan keluar dan masuk kembali sebelum memperbarui password.");
                 } else {
-                    alert("Gagal memperbarui password: " + err.message);
+                    alert("Gagal memperbarui profil Admin: " + err.message);
                 }
             }
         };
@@ -1964,14 +2155,14 @@
             const list1 = filterDataBulan(snap1.docs);
             htmlOutput += `<h4 style="margin-top:15px; color:#4318ff;">1. Bangun Pagi</h4>`;
             htmlOutput += `<table class="print-journal-table">
-                <thead><tr><th style="width:50px;">Nomor</th><th>Tanggal</th><th>Jam Bangun Pagi</th></tr></thead><tbody>`;
+                <thead><tr><th style="width:50px;">Nomor</th><th>Hari / Tanggal</th><th>Jam Bangun Pagi</th></tr></thead><tbody>`;
             if (list1.length === 0) {
                 htmlOutput += `<tr><td colspan="3" style="text-align:center;">Belum ada data pada bulan ini</td></tr>`;
             } else {
                 let no = 1;
                 list1.forEach(d => {
                     const data = d.data();
-                    htmlOutput += `<tr><td style="text-align:center;">${no++}</td><td>${data.tanggal}</td><td>${data.jam}</td></tr>`;
+                    htmlOutput += `<tr><td style="text-align:center;">${no++}</td><td>${formatTanggalLengkap(data.tanggal)}</td><td>${data.jam}</td></tr>`;
                 });
             }
             htmlOutput += `</tbody></table>`;
@@ -1981,14 +2172,14 @@
             const list2 = filterDataBulan(snap2.docs);
             htmlOutput += `<h4 style="margin-top:15px; color:#4318ff;">2. Berolahraga</h4>`;
             htmlOutput += `<table class="print-journal-table">
-                <thead><tr><th style="width:50px;">Nomor</th><th>Jenis Olahraga</th><th>Durasi</th><th>Ket</th></tr></thead><tbody>`;
+                <thead><tr><th style="width:50px;">Nomor</th><th>Hari / Tanggal</th><th>Jenis Olahraga</th><th>Durasi</th><th>Ket</th></tr></thead><tbody>`;
             if (list2.length === 0) {
-                htmlOutput += `<tr><td colspan="4" style="text-align:center;">Belum ada data pada bulan ini</td></tr>`;
+                htmlOutput += `<tr><td colspan="5" style="text-align:center;">Belum ada data pada bulan ini</td></tr>`;
             } else {
                 let no = 1;
                 list2.forEach(d => {
                     const data = d.data();
-                    htmlOutput += `<tr><td style="text-align:center;">${no++}</td><td>${data.jenis}</td><td>${data.durasi}</td><td>${data.keterangan || '-'}</td></tr>`;
+                    htmlOutput += `<tr><td style="text-align:center;">${no++}</td><td>${formatTanggalLengkap(data.tanggal)}</td><td>${data.jenis}</td><td>${data.durasi}</td><td>${data.keterangan || '-'}</td></tr>`;
                 });
             }
             htmlOutput += `</tbody></table>`;
@@ -2007,7 +2198,7 @@
                     const data = d.data();
                     htmlOutput += `<tr>
                         <td style="text-align:center;">${no++}</td>
-                        <td>${getHariIndo(data.tanggal)}, ${data.tanggal}</td>
+                        <td>${formatTanggalLengkap(data.tanggal)}</td>
                         <td>${(data.wajib || []).join(', ') || '-'}</td>
                         <td>${(data.sunnah || []).join(', ') || '-'}</td>
                         <td>${data.keterangan || '-'}</td>
@@ -2030,7 +2221,7 @@
                     const data = d.data();
                     htmlOutput += `<tr>
                         <td style="text-align:center;">${no++}</td>
-                        <td>${getHariIndo(data.tanggal)}, ${data.tanggal}</td>
+                        <td>${formatTanggalLengkap(data.tanggal)}</td>
                         <td>${data.menu}</td>
                         <td>${data.keterangan || '-'}</td>
                     </tr>`;
@@ -2052,7 +2243,7 @@
                     const data = d.data();
                     htmlOutput += `<tr>
                         <td style="text-align:center;">${no++}</td>
-                        <td>${getHariIndo(data.tanggal)}, ${data.tanggal}</td>
+                        <td>${formatTanggalLengkap(data.tanggal)}</td>
                         <td>${data.materi}</td>
                         <td>${data.kesimpulan}</td>
                     </tr>`;
@@ -2074,7 +2265,7 @@
                     const data = d.data();
                     htmlOutput += `<tr>
                         <td style="text-align:center;">${no++}</td>
-                        <td>${getHariIndo(data.tanggal)}, ${data.tanggal}</td>
+                        <td>${formatTanggalLengkap(data.tanggal)}</td>
                         <td>${data.kegiatan}</td>
                         <td>${data.keterangan || '-'}</td>
                     </tr>`;
@@ -2096,7 +2287,7 @@
                     const data = d.data();
                     htmlOutput += `<tr>
                         <td style="text-align:center;">${no++}</td>
-                        <td>${getHariIndo(data.tanggal)}, ${data.tanggal}</td>
+                        <td>${formatTanggalLengkap(data.tanggal)}</td>
                         <td>${data.jamTidur}</td>
                         <td>${data.keterangan || '-'}</td>
                     </tr>`;
@@ -2260,10 +2451,15 @@
                             const userCredential = await signInWithEmailAndPassword(auth, username, password);
                             const user = userCredential.user;
 
+                            // Cek profil data admin jika pernah disimpan
+                            const adminDoc = await getDoc(doc(db, "pengaturan", "admin_profil"));
+                            const adminData = adminDoc.exists() ? adminDoc.data() : {};
+
                             userValid = true;
                             userData = { 
-                                name: user.displayName || user.email.split('@')[0], 
-                                id: user.uid 
+                                name: adminData.nama || user.displayName || user.email.split('@')[0], 
+                                id: user.uid,
+                                fotoProfil: adminData.fotoProfil || null
                             };
                         } 
                         else if (role === 'guru') {
@@ -2282,7 +2478,13 @@
                                 }
                                 userValid = true;
                                 const gData = querySnapshot.docs[0].data();
-                                userData = { name: gData.nama, id: querySnapshot.docs[0].id, waliKelas: gData.waliKelas || '' };
+                                userData = { 
+                                    name: gData.nama, 
+                                    id: querySnapshot.docs[0].id, 
+                                    waliKelas: gData.waliKelas || '',
+                                    fotoProfil: gData.fotoProfil || null,
+                                    password: gData.password
+                                };
                             } else {
                                 alert("Password atau Username Guru salah/tidak ditemukan di database!");
                             }
@@ -2316,7 +2518,16 @@
                         }
 
                         if (userValid) {
-                            currentUser = { role, name: userData.name, id: userData.id, kelas: userData.kelas || '', waliKelas: userData.waliKelas || '', fotoProfil: userData.fotoProfil || null, password: userData.password || '' };
+                            currentUser = { 
+                                role, 
+                                name: userData.name, 
+                                id: userData.id, 
+                                kelas: userData.kelas || '', 
+                                waliKelas: userData.waliKelas || '', 
+                                fotoProfil: userData.fotoProfil || null, 
+                                password: userData.password || '' 
+                            };
+
                             document.getElementById('loginModal').style.setProperty('display', 'none', 'important');
                             document.getElementById('appContainer').style.display = 'flex';
                             document.getElementById('userRoleBadge').innerText = role.toUpperCase();
@@ -2324,21 +2535,27 @@
                             
                             const subDetail = document.getElementById('userSubDetail');
                             const avatarContainer = document.getElementById('sidebarAvatarContainer');
-                            const btnEditProfil = document.getElementById('btnEditProfilSiswaSidebar');
+                            const btnEditProfilSiswa = document.getElementById('btnEditProfilSiswaSidebar');
+                            const btnEditProfilGuru = document.getElementById('btnEditProfilGuruSidebar');
+                            const userAvatarImg = document.getElementById('userAvatarImg');
 
-                            if (role === 'guru' && userData.waliKelas) {
-                                subDetail.innerText = "Wali Kelas: " + userData.waliKelas;
-                                avatarContainer.style.display = 'none';
-                                btnEditProfil.style.display = 'none';
+                            avatarContainer.style.display = 'flex';
+
+                            if (role === 'guru') {
+                                subDetail.innerText = userData.waliKelas ? ("Wali Kelas: " + userData.waliKelas) : "Guru";
+                                btnEditProfilSiswa.style.display = 'none';
+                                btnEditProfilGuru.style.display = 'block';
+                                userAvatarImg.src = userData.fotoProfil || 'https://via.placeholder.com/150?text=Guru';
                             } else if (role === 'siswa') {
                                 subDetail.innerText = "Kelas: " + (userData.kelas || '-');
-                                avatarContainer.style.display = 'flex';
-                                btnEditProfil.style.display = 'block';
-                                document.getElementById('userAvatarImg').src = userData.fotoProfil || 'https://via.placeholder.com/150?text=Siswa';
+                                btnEditProfilSiswa.style.display = 'block';
+                                btnEditProfilGuru.style.display = 'none';
+                                userAvatarImg.src = userData.fotoProfil || 'https://via.placeholder.com/150?text=Siswa';
                             } else {
-                                subDetail.innerText = "";
-                                avatarContainer.style.display = 'none';
-                                btnEditProfil.style.display = 'none';
+                                subDetail.innerText = "Administrator";
+                                btnEditProfilSiswa.style.display = 'none';
+                                btnEditProfilGuru.style.display = 'none';
+                                userAvatarImg.src = userData.fotoProfil || 'https://via.placeholder.com/150?text=Admin';
                             }
 
                             renderSidebarMenu();
